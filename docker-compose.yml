@@ -1,0 +1,11 @@
+services:
+  ocr-demo:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ocr-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ocr-data:
