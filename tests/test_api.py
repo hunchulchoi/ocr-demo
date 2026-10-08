@@ -11,7 +11,30 @@ client = TestClient(app)
 def test_root_endpoint():
     resp = client.get("/")
     assert resp.status_code == 200
+    assert "DocuEngine AI" in resp.text
+
+
+def test_health_endpoint():
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
     assert resp.json()["service"] == "DocuEngine AI"
+
+
+def test_upload_receipt_image():
+    # Synthetic small JPEG bytes
+    import cv2
+    import numpy as np
+    img = np.zeros((100, 100, 3), dtype=np.uint8)
+    _, buf = cv2.imencode(".jpg", img)
+
+    resp = client.post(
+        "/api/receipts/upload-image",
+        files={"file": ("test_receipt.jpg", buf.tobytes(), "image/jpeg")}
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert "preprocessing_metadata" in body
+    assert "receipt" in body
 
 
 def test_receipt_audit_and_hitl_flow():

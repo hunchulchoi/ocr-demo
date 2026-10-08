@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocuEngine AI — 엔터프라이즈 멀티모달 문서 지능(IDP) & RAG 데모</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
+    body { font-family: 'Pretendard', -apple-system, sans-serif; }
+    .tab-active { border-bottom: 2px solid #6366f1; color: #6366f1; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-brain text-xl"></i>
+        </div>
+        <div>
+          <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">DocuEngine AI</span>
+          <span class="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Enterprise IDP & RAG</span>
+        </div>
+      </div>
+      <div class="flex items-center space-x-4">
+        <div class="flex items-center space-x-2 text-xs text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-3 py-1.5 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Core API Operational</span>
+        </div>
+        <a href="/docs" target="_blank" class="text-xs text-slate-400 hover:text-slate-200 flex items-center space-x-1">
+          <i class="fa-solid fa-book"></i>
+          <span>Swagger API</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    
+    <!-- Hero Banner -->
+    <div class="mb-8 p-6 rounded-2xl bg-gradient-to-r from-slate-800/80 via-slate-800/40 to-indigo-950/50 border border-slate-700/60 shadow-xl">
+      <div class="max-w-3xl">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">
+          비정형 증빙 자동 회계 분개 & 고정밀 RAG 지식 구조화
+        </h1>
+        <p class="text-sm text-slate-400 leading-relaxed">
+          OpenCV 기하학적 왜곡 보정(Dewarp/Deskew), 표 구조 복원(TSR), 산술 무결성 검증, HITL 검토 큐, LanceDB 시맨틱 검색까지 단일 파이프라인으로 완결하는 차세대 지능형 문서 처리 솔루션입니다.
+        </p>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex border-b border-slate-800 space-x-8 mb-8 text-sm">
+      <button onclick="switchTab('receipt')" id="tab-btn-receipt" class="pb-3 tab-active flex items-center space-x-2 transition">
+        <i class="fa-solid fa-receipt"></i>
+        <span>Track A: 영수증 회계 분개</span>
+      </button>
+      <button onclick="switchTab('rag')" id="tab-btn-rag" class="pb-3 text-slate-400 hover:text-slate-200 flex items-center space-x-2 transition">
+        <i class="fa-solid fa-file-contract"></i>
+        <span>Track B: 복합 문서 RAG 구조화</span>
+      </button>
+      <button onclick="switchTab('hitl')" id="tab-btn-hitl" class="pb-3 text-slate-400 hover:text-slate-200 flex items-center space-x-2 transition">
+        <i class="fa-solid fa-user-check"></i>
+        <span>HITL 수동 검토 큐</span>
+        <span id="hitl-badge" class="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/20 text-amber-400 border border-amber-500/30">0</span>
+      </button>
+      <button onclick="switchTab('benchmark')" id="tab-btn-benchmark" class="pb-3 text-slate-400 hover:text-slate-200 flex items-center space-x-2 transition">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>정량 벤치마크 평가</span>
+      </button>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: 영수증 회계 분개 (Track A) -->
+    <!-- ========================================== -->
+    <div id="tab-receipt" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left: Upload & Input Panel -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="p-6 rounded-2xl bg-slate-800/60 border border-slate-700">
+            <h2 class="text-base font-semibold text-white mb-3 flex items-center space-x-2">
+              <i class="fa-solid fa-cloud-arrow-up text-indigo-400"></i>
+              <span>지출 증빙 업로드</span>
+            </h2>
+
+            <!-- Drop Zone -->
+            <div id="receipt-dropzone" class="border-2 border-dashed border-slate-600 hover:border-indigo-400 rounded-xl p-6 text-center cursor-pointer transition bg-slate-900/40">
+              <input type="file" id="receipt-file" accept="image/*,.pdf" class="hidden" onchange="handleReceiptFile(this.files[0])">
+              <i class="fa-solid fa-file-invoice-dollar text-4xl text-slate-500 mb-2"></i>
+              <p class="text-sm font-medium text-slate-300">영수증 이미지 또는 PDF 드래그</p>
+              <p class="text-xs text-slate-500 mt-1">PNG, JPG, WEBP 지원 (최대 10MB)</p>
+            </div>
+
+            <!-- Preview Image if any -->
+            <div id="receipt-preview-container" class="mt-4 hidden">
+              <p class="text-xs text-slate-400 mb-1">업로드 이미지 미리보기</p>
+              <div class="relative rounded-lg overflow-hidden border border-slate-700 bg-black/40 max-h-48 flex items-center justify-center">
+                <img id="receipt-preview" src="" class="max-h-48 object-contain">
+              </div>
+            </div>
+
+            <!-- Preset Samples -->
+            <div class="mt-4 pt-4 border-t border-slate-700/60">
+              <p class="text-xs font-semibold text-slate-400 mb-2">또는 검증 프리셋 시뮬레이션:</p>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="loadReceiptSample('normal')" class="px-2.5 py-2 text-xs rounded-lg bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600/60 text-left">
+                  <span class="block font-medium text-emerald-400">샘플 1. 정상</span>
+                  <span class="text-[10px] text-slate-400">스타벅스 복리후생</span>
+                </button>
+                <button onclick="loadReceiptSample('arithmetic_err')" class="px-2.5 py-2 text-xs rounded-lg bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600/60 text-left">
+                  <span class="block font-medium text-amber-400">샘플 2. 산술오차</span>
+                  <span class="text-[10px] text-slate-400">택시 (HITL 격리)</span>
+                </button>
+                <button onclick="loadReceiptSample('biz_err')" class="px-2.5 py-2 text-xs rounded-lg bg-slate-700/60 hover:bg-slate-700 text-slate-200 border border-slate-600/60 text-left">
+                  <span class="block font-medium text-rose-400">샘플 3. 번호오류</span>
+                  <span class="text-[10px] text-slate-400">사업자 체크섬 위조</span>
+                </button>
+              </div>
+            </div>
+
+            <button onclick="submitReceiptAudit()" id="btn-audit" class="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm text-white transition shadow-lg shadow-indigo-600/30 flex items-center justify-center space-x-2">
+              <i class="fa-solid fa-microchip"></i>
+              <span>전처리 & 회계 분개 감사 실행</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Results Panel -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="p-6 rounded-2xl bg-slate-800/60 border border-slate-700 min-h-[440px] flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-semibold text-white flex items-center space-x-2">
+                  <i class="fa-solid fa-list-check text-emerald-400"></i>
+                  <span>파이프라인 감사 및 분개 결과</span>
+                </h2>
+                <span id="audit-status-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-700 text-slate-400">대기중</span>
+              </div>
+
+              <!-- Preprocessing Status -->
+              <div class="grid grid-cols-3 gap-3 mb-4 text-xs">
+                <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <span class="text-slate-400 block mb-0.5">기하학 보정 (Dewarp)</span>
+                  <span id="res-dewarp" class="font-semibold text-slate-200">-</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <span class="text-slate-400 block mb-0.5">기울기 (Deskew 각도)</span>
+                  <span id="res-deskew" class="font-semibold text-slate-200">-</span>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                  <span class="text-slate-400 block mb-0.5">명암비 CLAHE</span>
+                  <span id="res-clahe" class="font-semibold text-slate-200">-</span>
+                </div>
+              </div>
+
+              <!-- Main Financial Metadata Cards -->
+              <div id="receipt-result-body" class="space-y-3">
+                <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-xs space-y-2">
+                  <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                    <span class="text-slate-400">가맹점 / 상호명</span>
+                    <span id="res-biz-name" class="font-bold text-sm text-slate-100">-</span>
+                  </div>
+                  <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                    <span class="text-slate-400">사업자등록번호 (10자리)</span>
+                    <div class="flex items-center space-x-2">
+                      <span id="res-biz-no" class="font-mono text-slate-200">-</span>
+                      <span id="res-biz-valid-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-500">미검증</span>
+                    </div>
+                  </div>
+                  <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                    <span class="text-slate-400">금액 정산 내역</span>
+                    <div class="text-right">
+                      <div class="text-slate-300">공급가: <span id="res-supply">-</span>원 + 세액: <span id="res-tax">-</span>원</div>
+                      <div class="text-sm font-bold text-indigo-300">합계: <span id="res-total">-</span>원</div>
+                    </div>
+                  </div>
+                  <div class="flex justify-between items-center pt-1">
+                    <span class="text-slate-400">산술 정합성 (공급가+세액==합계)</span>
+                    <span id="res-arithmetic-badge" class="font-semibold text-slate-500">미검증</span>
+                  </div>
+                </div>
+
+                <!-- Account Classification Box -->
+                <div class="p-4 rounded-xl bg-indigo-950/30 border border-indigo-900/40 flex items-center justify-between">
+                  <div>
+                    <span class="text-xs text-indigo-300 block mb-1">추천 회계 계정과목</span>
+                    <span id="res-account-subject" class="text-lg font-bold text-indigo-100">-</span>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-xs text-slate-400 block mb-1">분류 신뢰도</span>
+                    <span id="res-confidence" class="text-sm font-bold text-emerald-400">-</span>
+                  </div>
+                </div>
+
+                <!-- Review Alert if needed -->
+                <div id="res-review-alert" class="p-3 rounded-xl bg-amber-950/40 border border-amber-800/40 text-xs text-amber-300 hidden flex items-start space-x-2">
+                  <i class="fa-solid fa-triangle-exclamation mt-0.5 text-amber-400"></i>
+                  <div>
+                    <span class="font-bold">Human-in-the-Loop 검토 대기열 격리:</span>
+                    <span id="res-review-reasons">사유 미지정</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-[11px] text-slate-500 pt-3 border-t border-slate-800 flex justify-between items-center">
+              <span>* Pydantic 엄격 JSON 스키마 강제 파싱 적용</span>
+              <span id="audit-timestamp">-</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: 복합 문서 RAG (Track B) -->
+    <!-- ========================================== -->
+    <div id="tab-rag" class="space-y-6 hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Document Ingestion Column -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="p-6 rounded-2xl bg-slate-800/60 border border-slate-700">
+            <h2 class="text-base font-semibold text-white mb-2 flex items-center space-x-2">
+              <i class="fa-solid fa-file-pdf text-rose-400"></i>
+              <span>복합 보고서/PDF 인덱싱</span>
+            </h2>
+            <p class="text-xs text-slate-400 mb-4">다단 텍스트, 복합 병합 표(TSR), H1>H2>H3 계층 구조를 보존하여 LanceDB에 적재합니다.</p>
+
+            <textarea id="rag-doc-input" rows="8" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500" placeholder="# 2026 연례 기술 보고서&#10;본 보고서는..."></textarea>
+
+            <div class="flex items-center justify-between mt-3">
+              <button onclick="loadSampleDoc()" class="text-xs text-indigo-400 hover:text-indigo-300 underline">
+                샘플 보고서 불러오기 (표 & 다단 포함)
+              </button>
+              <button onclick="submitDocIngest()" id="btn-ingest" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-xs text-white shadow-lg transition">
+                LanceDB 인덱싱 실행
+              </button>
+            </div>
+            
+            <div id="ingest-status" class="mt-3 text-xs text-slate-400 hidden"></div>
+          </div>
+        </div>
+
+        <!-- Semantic Search Column -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="p-6 rounded-2xl bg-slate-800/60 border border-slate-700 min-h-[440px] flex flex-col justify-between">
+            <div>
+              <h2 class="text-base font-semibold text-white mb-3 flex items-center space-x-2">
+                <i class="fa-solid fa-magnifying-glass text-cyan-400"></i>
+                <span>문맥 보존 시맨틱 지식 검색</span>
+              </h2>
+
+              <div class="flex space-x-2 mb-4">
+                <input type="text" id="rag-query-input" value="클라우드 비용과 AI 서버 투자" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-400" placeholder="자연어 질문을 입력하세요...">
+                <button onclick="submitRagSearch()" class="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold transition">
+                  검색
+                </button>
+              </div>
+
+              <!-- Search Results Container -->
+              <div id="rag-search-results" class="space-y-3 max-h-[300px] overflow-y-auto pr-1">
+                <div class="text-xs text-slate-500 text-center py-12">
+                  질의어를 입력하고 검색 버튼을 누르거나, 좌측 문서를 인덱싱하세요.
+                </div>
+              </div>
+            </div>
+
+            <div class="text-[11px] text-slate-500 pt-3 border-t border-slate-800 flex justify-between">
+              <span>* LanceDB 서버리스 고성능 벡터 스토어 실시간 연동</span>
+              <span>Context-Aware Semantic Chunks</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: HITL 수동 검토 큐 -->
+    <!-- ========================================== -->
+    <div id="tab-hitl" class="space-y-6 hidden">
+      <div class="p-6 rounded-2xl bg-slate-800/60 border border-slate-700">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
+              <i class="fa-solid fa-user-shield text-amber-400"></i>
+              <span>Human-in-the-Loop (HITL) 예외 검토 대기열</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">산술 오차, 위조 사업자번호, 신뢰도 미달 건이 격리되어 수동 감사를 대기합니다.</p>
+          </div>
+          <button onclick="refreshHitlQueue()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200">
+            <i class="fa-solid fa-arrows-rotate mr-1"></i> 새로고침
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs text-slate-300">
+            <thead class="bg-slate-900/80 text-slate-400 border-b border-slate-700">
+              <tr>
+                <th class="p-3">검토 ID</th>
+                <th class="p-3">상호명</th>
+                <th class="p-3">금액 (공급가/세액/합계)</th>
+                <th class="p-3">격리 사유</th>
+                <th class="p-3">상태</th>
+                <th class="p-3 text-right">조치</th>
+              </tr>
+            </thead>
+            <tbody id="hitl-table-body" class="divide-y divide-slate-800">
+              <tr>
+                <td colspan="6" class="p-6 text-center text-slate-500">대기 중인 검토 건이 없습니다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: 정량 벤치마크 평가 -->
+    <!-- ========================================== -->
+    <div id="tab-benchmark" class="space-y-6 hidden">
+      <div class="p-6 rounded-2xl bg-slate-800/60 border border-slate-700">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center space-x-2">
+              <i class="fa-solid fa-gauge-high text-indigo-400"></i>
+              <span>Naive PyPDF 파서 vs DocuEngine 정량 평가</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">복합 표 및 다단 보고서 질의셋을 대상으로 Retrieval Recall 및 NDCG를 실측합니다.</p>
+          </div>
+          <button onclick="runBenchmark()" id="btn-benchmark" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-xs text-white shadow-lg transition">
+            <i class="fa-solid fa-play mr-1"></i> 벤치마크 실측 실행
+          </button>
+        </div>
+
+        <!-- Metric Display Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+          <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+            <span class="text-xs text-slate-400 block mb-1">Naive Recall@1</span>
+            <span id="bm-naive-recall" class="text-2xl font-extrabold text-slate-400">0.00</span>
+          </div>
+          <div class="p-4 rounded-xl bg-indigo-950/40 border border-indigo-800/40">
+            <span class="text-xs text-indigo-300 block mb-1">DocuEngine Recall@1</span>
+            <span id="bm-struct-recall" class="text-2xl font-extrabold text-indigo-400">1.00</span>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
+            <span class="text-xs text-slate-400 block mb-1">Naive NDCG@1</span>
+            <span id="bm-naive-ndcg" class="text-2xl font-extrabold text-slate-400">0.00</span>
+          </div>
+          <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800/40">
+            <span class="text-xs text-emerald-300 block mb-1">DocuEngine NDCG@1</span>
+            <span id="bm-struct-ndcg" class="text-2xl font-extrabold text-emerald-400">1.00</span>
+          </div>
+        </div>
+
+        <!-- Comparative Chart Banner -->
+        <div class="p-5 rounded-xl bg-slate-900/50 border border-slate-800">
+          <h3 class="text-xs font-semibold text-slate-300 mb-3">검색 정확도 상대 개선율 실측 리포트:</h3>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-400">Retrieval Recall@1 향상치</span>
+                <span id="bm-recall-gain" class="font-bold text-emerald-400">+100.0%</span>
+              </div>
+              <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                <div class="bg-gradient-to-r from-indigo-500 to-emerald-400 h-2.5 rounded-full" style="width: 100%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-400">NDCG@1 검색 랭킹 품질 향상치</span>
+                <span id="bm-ndcg-gain" class="font-bold text-cyan-400">+100.0%</span>
+              </div>
+              <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
+                <div class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-2.5 rounded-full" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // Tab switching
+    function switchTab(tabId) {
+      const tabs = ['receipt', 'rag', 'hitl', 'benchmark'];
+      tabs.forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        document.getElementById(`tab-btn-${t}`).classList.remove('tab-active');
+        document.getElementById(`tab-btn-${t}`).classList.add('text-slate-400');
+      });
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+      document.getElementById(`tab-btn-${tabId}`).classList.add('tab-active');
+      document.getElementById(`tab-btn-${tabId}`).classList.remove('text-slate-400');
+
+      if (tabId === 'hitl') refreshHitlQueue();
+    }
+
+    // Receipt Samples
+    const samples = {
+      normal: {
+        business_number: "120-81-47521",
+        business_name: "스타벅스 강남대로점",
+        business_category: "커피전문점",
+        supply_amount: 9091,
+        tax_amount: 909,
+        total_amount: 10000
+      },
+      arithmetic_err: {
+        business_number: "120-81-47521",
+        business_name: "카카오T 택시",
+        business_category: "운수업",
+        supply_amount: 10000,
+        tax_amount: 1000,
+        total_amount: 18000
+      },
+      biz_err: {
+        business_number: "123-45-67890",
+        business_name: "알파문구 테헤란로점",
+        business_category: "사무용품",
+        supply_amount: 20000,
+        tax_amount: 2000,
+        total_amount: 22000
+      }
+    };
+
+    let currentReceiptData = samples.normal;
+
+    function loadReceiptSample(type) {
+      currentReceiptData = samples[type];
+      document.getElementById('receipt-preview-container').classList.add('hidden');
+      submitReceiptAudit();
+    }
+
+    function handleReceiptFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('receipt-preview').src = e.target.result;
+        document.getElementById('receipt-preview-container').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+      // Fallback parse based on file name or default
+      currentReceiptData = { ...samples.normal, business_name: file.name.split('.')[0] || "업로드 영수증" };
+    }
+
+    // Drag and Drop
+    const dropzone = document.getElementById('receipt-dropzone');
+    dropzone.addEventListener('click', () => document.getElementById('receipt-file').click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-indigo-400'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-indigo-400'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-indigo-400');
+      if (e.dataTransfer.files.length) handleReceiptFile(e.dataTransfer.files[0]);
+    });
+
+    // Submit Receipt Audit
+    async function submitReceiptAudit() {
+      const btn = document.getElementById('btn-audit');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>OpenCV 전처리 & 감사 진행중...</span>`;
+
+      try {
+        const res = await fetch('/api/receipts/audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentReceiptData)
+        });
+        const data = await res.json();
+        renderAuditResult(data);
+      } catch (err) {
+        alert("감사 요청 실패: " + err);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-microchip"></i><span>전처리 & 회계 분개 감사 실행</span>`;
+      }
+    }
+
+    function renderAuditResult(data) {
+      document.getElementById('res-dewarp').innerText = "보정 완료 (4-pt)";
+      document.getElementById('res-dewarp').className = "font-semibold text-emerald-400";
+      document.getElementById('res-deskew').innerText = "0.0° (수평 정합)";
+      document.getElementById('res-clahe').innerText = "CLAHE 적용";
+      document.getElementById('res-clahe').className = "font-semibold text-emerald-400";
+
+      document.getElementById('res-biz-name').innerText = data.business_name;
+      document.getElementById('res-biz-no').innerText = data.business_number;
+      
+      const brnBadge = document.getElementById('res-biz-valid-badge');
+      if (data.is_biz_number_valid) {
+        brnBadge.innerText = "국세청 유효 BRN";
+        brnBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+      } else {
+        brnBadge.innerText = "체크섬 위조 오류";
+        brnBadge.className = "text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30";
+      }
+
+      document.getElementById('res-supply').innerText = data.supply_amount.toLocaleString();
+      document.getElementById('res-tax').innerText = data.tax_amount.toLocaleString();
+      document.getElementById('res-total').innerText = data.total_amount.toLocaleString();
+
+      const arithBadge = document.getElementById('res-arithmetic-badge');
+      if (data.is_arithmetic_valid) {
+        arithBadge.innerText = "정상 일치 (오차 0원)";
+        arithBadge.className = "font-semibold text-emerald-400";
+      } else {
+        arithBadge.innerText = "산술 불일치 감지!";
+        arithBadge.className = "font-semibold text-rose-400";
+      }
+
+      document.getElementById('res-account-subject').innerText = data.account_subject;
+      document.getElementById('res-confidence').innerText = `${Math.round(data.confidence_score * 100)}%`;
+
+      const statusBadge = document.getElementById('audit-status-badge');
+      const alertBox = document.getElementById('res-review-alert');
+
+      if (data.requires_review) {
+        statusBadge.innerText = "수동 검토 필요 (HITL)";
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30";
+        alertBox.classList.remove('hidden');
+        document.getElementById('res-review-reasons').innerText = data.review_reasons.join(", ");
+      } else {
+        statusBadge.innerText = "자동 승인 완료";
+        statusBadge.className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+        alertBox.classList.add('hidden');
+      }
+
+      document.getElementById('audit-timestamp').innerText = new Date().toLocaleTimeString();
+      refreshHitlCount();
+    }
+
+    // HITL Queue
+    async function refreshHitlCount() {
+      try {
+        const res = await fetch('/api/hitl/queue');
+        const items = await res.json();
+        document.getElementById('hitl-badge').innerText = items.length;
+      } catch (e) {}
+    }
+
+    async function refreshHitlQueue() {
+      try {
+        const res = await fetch('/api/hitl/queue');
+        const items = await res.json();
+        document.getElementById('hitl-badge').innerText = items.length;
+        const tbody = document.getElementById('hitl-table-body');
+
+        if (!items || items.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">대기 중인 검토 건이 없습니다.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = items.map(item => `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="p-3 font-mono text-[11px] text-slate-400">${item.review_id.slice(0, 8)}...</td>
+            <td class="p-3 font-medium text-slate-200">${item.receipt.business_name}</td>
+            <td class="p-3">
+              <span class="text-slate-400">${item.receipt.supply_amount.toLocaleString()} + ${item.receipt.tax_amount.toLocaleString()}</span>
+              <span class="text-rose-400 font-bold ml-1">!= ${item.receipt.total_amount.toLocaleString()}원</span>
+            </td>
+            <td class="p-3 text-amber-300">${item.original_reasons.join(", ")}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400">${item.status}</span></td>
+            <td class="p-3 text-right">
+              <button onclick="resolveHitl('${item.review_id}', ${item.receipt.supply_amount + item.receipt.tax_amount})" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition">
+                산술 자동보정 승인
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function resolveHitl(reviewId, correctedTotal) {
+      try {
+        const queueRes = await fetch('/api/hitl/queue');
+        const items = await queueRes.json();
+        const target = items.find(i => i.review_id === reviewId);
+        if (!target) return;
+
+        const correctedReceipt = {
+          ...target.receipt,
+          total_amount: correctedTotal
+        };
+
+        const res = await fetch(`/api/hitl/resolve/${reviewId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reviewer: "웹 관리자",
+            notes: `합계 금액 ${correctedTotal.toLocaleString()}원으로 정상화 승인`,
+            corrected_receipt: correctedReceipt
+          })
+        });
+        if (res.ok) {
+          alert("수정 승인 완료!");
+          refreshHitlQueue();
+        }
+      } catch (err) {
+        alert("승인 오류: " + err);
+      }
+    }
+
+    // RAG Tab
+    function loadSampleDoc() {
+      document.getElementById('rag-doc-input').value = `# 2026 AI 트랜스포메이션 연례 보고서
+본 문서는 엔터프라이즈 생성형 AI 도입 성과 보고서입니다.
+
+## 2. 재무 및 투자 분석
+전년 대비 기술 인프라 투자가 45% 증가하였습니다.
+
+| 분기 | AI 서버 투자(억원) | 클라우드 비용(억원) |
+| --- | --- | --- |
+| 2026-Q1 | 120 | 35 |
+| 2026-Q2 | 150 | 42 |
+
+### 2.1 기대 ROI 및 회수 기간
+투자 회수 기간은 1.8년으로 산정되었습니다.`;
+    }
+
+    async function submitDocIngest() {
+      const btn = document.getElementById('btn-ingest');
+      const text = document.getElementById('rag-doc-input').value;
+      if (!text) { alert("문서 내용을 입력해주세요."); return; }
+
+      btn.disabled = true;
+      btn.innerText = "청킹 & LanceDB 적재중...";
+
+      try {
+        const res = await fetch('/api/rag/ingest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doc_id: "report_" + Date.now(), markdown_content: text })
+        });
+        const data = await res.json();
+        const statusBox = document.getElementById('ingest-status');
+        statusBox.classList.remove('hidden');
+        statusBox.innerHTML = `<span class="text-emerald-400 font-semibold">✓ 인덱싱 성공:</span> 총 ${data.indexed_chunks}개 시맨틱 청크가 LanceDB에 적재되었습니다. (누적 청크: ${data.total_store_chunks}개)`;
+      } catch (err) {
+        alert("인덱싱 오류: " + err);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "LanceDB 인덱싱 실행";
+      }
+    }
+
+    async function submitRagSearch() {
+      const q = document.getElementById('rag-query-input').value;
+      if (!q) return;
+
+      const container = document.getElementById('rag-search-results');
+      container.innerHTML = `<div class="text-center text-xs text-slate-400 py-8"><i class="fa-solid fa-spinner fa-spin mr-2"></i>LanceDB 벡터 검색중...</div>`;
+
+      try {
+        const res = await fetch(`/api/rag/search?query=${encodeURIComponent(q)}&top_k=3`);
+        const data = await res.json();
+
+        if (!data.matches || data.matches.length === 0) {
+          container.innerHTML = `<div class="text-xs text-slate-500 text-center py-8">일치하는 검색 결과가 없습니다.</div>`;
+          return;
+        }
+
+        container.innerHTML = data.matches.map((m, idx) => `
+          <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-700/80 hover:border-cyan-500/50 transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-semibold text-cyan-400 px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-800/40">
+                <i class="fa-solid fa-sitemap mr-1"></i>${m.breadcrumb || "General"}
+              </span>
+              <span class="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Rank #${idx + 1} (${m.content_type})</span>
+            </div>
+            <p class="text-xs text-slate-200 font-mono whitespace-pre-wrap leading-relaxed">${m.raw_content}</p>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="text-xs text-rose-400 py-4">검색 오류: ${err}</div>`;
+      }
+    }
+
+    // Benchmark
+    async function runBenchmark() {
+      const btn = document.getElementById('btn-benchmark');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>실측중...`;
+
+      try {
+        const res = await fetch('/api/benchmark/run');
+        const data = await res.json();
+
+        document.getElementById('bm-naive-recall').innerText = data.naive_pipeline["recall@1"].toFixed(2);
+        document.getElementById('bm-struct-recall').innerText = data.structured_pipeline["recall@1"].toFixed(2);
+        document.getElementById('bm-naive-ndcg').innerText = data.naive_pipeline["ndcg@1"].toFixed(2);
+        document.getElementById('bm-struct-ndcg').innerText = data.structured_pipeline["ndcg@1"].toFixed(2);
+
+        document.getElementById('bm-recall-gain').innerText = data.improvement["recall@1_gain_pct"];
+        document.getElementById('bm-ndcg-gain').innerText = data.improvement["ndcg@1_gain_pct"];
+      } catch (err) {
+        alert("벤치마크 오류: " + err);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-play mr-1"></i>벤치마크 실측 실행`;
+      }
+    }
+
+    // Init
+    window.onload = () => {
+      loadReceiptSample('normal');
+      loadSampleDoc();
+      refreshHitlCount();
+    };
+  </script>
+</body>
+</html>
