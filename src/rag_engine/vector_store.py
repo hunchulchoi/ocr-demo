@@ -1,15 +1,34 @@
 """
 LanceDB Vector Store integration for Structured Chunks.
 Provides embedded storage, schema indexing, and semantic similarity search.
+
+Falls back to an in-memory NumPy store on CPUs without AVX2
+(pre-Haswell), where the lancedb wheel crashes with SIGILL.
 """
 
 from typing import List, Dict, Any, Optional
 import os
-import lancedb
-import pyarrow as pa
 import numpy as np
 
 from .chunker import StructuredChunk
+
+
+def _supports_avx2() -> bool:
+    try:
+        with open("/proc/cpuinfo") as f:
+            return "avx2" in f.read().lower()
+    except OSError:
+        return True
+
+
+if _supports_avx2():
+    try:
+        import lancedb
+        import pyarrow as pa
+    except ImportError:
+        lancedb = None
+else:
+    lancedb = None
 
 
 def simple_embedding_function(text: str, dim: int = 128) -> List[float]:
@@ -36,14 +55,18 @@ def simple_embedding_function(text: str, dim: int = 128) -> List[float]:
 class LanceVectorStore:
     """
     LanceDB-backed lightweight vector database for RAG document chunks.
+    On hosts without AVX2, transparently falls back to an in-memory store.
     """
 
     def __init__(self, db_uri: str = "./data/lancedb", table_name: str = "document_chunks"):
         os.makedirs(db_uri, exist_ok=True)
-        self.db = lancedb.connect(db_uri)
         self.table_name = table_name
+        self._records: List[Dict[str, Any]] = []
+        self.db = None
         self.table = None
-        self._init_table()
+        if lancedb is not None:
+            self.db = lancedb.connect(db_uri)
+            self._init_table()
 
     def _init_table(self):
         schema = pa.schema([
@@ -64,7 +87,7 @@ class LanceVectorStore:
 
     def add_chunks(self, chunks: List[StructuredChunk]):
         """
-        Embed and insert StructuredChunks into LanceDB.
+        Embed and insert StructuredChunks into the vector store.
         """
         records = []
         for c in chunks:
@@ -80,21 +103,39 @@ class LanceVectorStore:
                 "vector": vector
             })
 
-        if records:
+        if not records:
+            return
+        if self.table is not None:
             self.table.add(records)
+        else:
+            self._records.extend(records)
 
     def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         """
         Semantic vector search against stored document chunks.
         """
         query_vec = simple_embedding_function(query)
-        results = self.table.search(query_vec).limit(top_k).to_list()
-        return results
+        if self.table is not None:
+            return self.table.search(query_vec).limit(top_k).to_list()
+
+        q = np.asarray(query_vec, dtype=np.float32)
+        scored = []
+        for r in self._records:
+            v = np.asarray(r["vector"], dtype=np.float32)
+            sim = float(np.dot(q, v))
+            scored.append((sim, r))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [{**r, "_distance": 1.0 - sim} for sim, r in scored[:top_k]]
 
     def count(self) -> int:
-        return self.table.count_rows()
+        if self.table is not None:
+            return self.table.count_rows()
+        return len(self._records)
 
     def clear(self):
+        self._records = []
+        if self.db is None:
+            return
         try:
             self.db.drop_table(self.table_name)
         except Exception:

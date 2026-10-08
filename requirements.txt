@@ -2,21 +2,15 @@
 opencv-python-headless>=4.9.0
 numpy>=1.24.0
 Pillow>=10.0.0
-paddlepaddle>=2.5.0; sys_platform != "darwin"
-paddleocr>=2.7.0; sys_platform != "darwin"
 
 # Schema & Parsing
 pydantic>=2.6.0
-instructor>=1.0.0
-
-# Document Structure & RAG
-docling>=1.0.0
-lancedb>=0.6.0
-pyarrow>=15.0.0
-duckdb>=0.10.0
 
 # API & Utilities
 fastapi>=0.110.0
 uvicorn>=0.28.0
 python-dotenv>=1.0.0
 pytest>=8.0.0
+
+# Optional heavy deps (require AVX2-capable CPU; not imported on minimal installs):
+# paddlepaddle, paddleocr, docling, lancedb, pyarrow, duckdb, instructor
