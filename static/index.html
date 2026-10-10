@@ -4,12 +4,83 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DocuEngine AI — 엔터프라이즈 멀티모달 문서 지능(IDP) & RAG 데모</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M32 12l4.5 15.5L52 32l-15.5 4.5L32 52l-4.5-15.5L12 32l15.5-4.5z' fill='white'/%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
     body { font-family: 'Pretendard', -apple-system, sans-serif; }
     .tab-active { border-bottom: 2px solid #6366f1; color: #6366f1; font-weight: 600; }
+    .guide-dialog { width: min(860px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; margin: auto; overflow-y: auto; border: 1px solid #334155; border-radius: 24px; background: #0f172a; color: #f1f5f9; box-shadow: 0 32px 100px #0009; }
+    .guide-dialog::backdrop { background: #020617cc; backdrop-filter: blur(8px); }
+    .guide-dialog[open] { animation: guide-enter .3s ease-out; }
+    .guide-topbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid #ffffff0d; }
+    .guide-brand { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 600; color: #cbd5e1; }
+    .guide-brand-mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #22d3ee); color: white; }
+    .guide-close { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #94a3b8; font-size: 23px; line-height: 1; }
+    .guide-close:hover { background: #1e293b; color: white; }
+    .guide-body { display: grid; grid-template-columns: 1.05fr 1fr; }
+    .guide-visual { position: relative; display: grid; align-content: center; min-height: 360px; padding: 24px 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #4338ca30, transparent 70%), #0b1224; }
+    .guide-visual::before { content: ''; position: absolute; inset: 0; opacity: .2; background-image: radial-gradient(#64748b 1px, transparent 1px); background-size: 20px 20px; }
+    .guide-visual svg { position: relative; width: 100%; height: auto; font-family: 'Pretendard', -apple-system, sans-serif; }
+    .guide-scene[hidden] { display: none; }
+    .guide-visual-caption { position: relative; text-align: center; color: #64748b; font-size: 10px; letter-spacing: .16em; margin-top: 14px; }
+    .guide-copy { display: flex; flex-direction: column; justify-content: center; padding: 36px 30px; }
+    .guide-eyebrow { margin-bottom: 14px; color: #a5b4fc; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+    .guide-copy h2 { font-size: 26px; line-height: 1.4; font-weight: 800; letter-spacing: -.04em; word-break: keep-all; }
+    .guide-description { margin-top: 16px; color: #94a3b8; font-size: 13px; line-height: 1.85; word-break: keep-all; }
+    .guide-tip { display: flex; align-items: flex-start; gap: 8px; margin-top: 22px; padding: 12px 14px; border: 1px solid #6366f126; border-radius: 12px; background: #6366f10d; color: #c7d2fe; font-size: 11px; line-height: 1.7; }
+    .guide-tip svg { flex: none; margin-top: 2px; }
+    .guide-footer { padding: 20px 24px; border-top: 1px solid #ffffff0d; }
+    .guide-progress { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .guide-steps { display: flex; align-items: center; gap: 8px; }
+    .guide-dot { width: 8px; height: 8px; border-radius: 99px; background: #475569; transition: width .2s, background .2s; }
+    .guide-dot::before { content: ''; display: block; width: 100%; height: 24px; transform: translateY(-8px); }
+    .guide-dot[aria-current="step"] { width: 28px; background: #818cf8; }
+    .guide-count { color: #94a3b8; font-size: 11px; }
+    .guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .guide-skip { color: #94a3b8; font-size: 12px; }
+    .guide-skip:hover { color: #f1f5f9; }
+    .guide-navigation { display: flex; gap: 8px; }
+    .guide-back, .guide-next { border-radius: 10px; padding: 11px 18px; font-size: 12px; font-weight: 600; }
+    .guide-back { border: 1px solid #334155; color: #cbd5e1; }
+    .guide-back:disabled { opacity: .3; cursor: default; }
+    .guide-next { min-width: 112px; background: #6366f1; color: white; }
+    .guide-next:hover { background: #818cf8; }
+    .guide-dialog button:focus-visible, #btn-guide:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 4px; }
+    body.guide-open { overflow: hidden; }
+    .guide-float { animation: guide-float 3.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    .guide-scan { animation: guide-scan 3s ease-in-out infinite; }
+    .guide-reveal { animation: guide-reveal 3.5s ease-in-out infinite; }
+    .guide-reveal-delay { animation-delay: .4s; }
+    .guide-cursor { animation: guide-cursor 3.5s ease-in-out infinite; }
+    .guide-flow { stroke-dasharray: 5 7; animation: guide-flow 2s linear infinite; }
+    @keyframes guide-enter { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes guide-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
+    @keyframes guide-scan { 0%, 100% { transform: translateY(0); opacity: .3; } 50% { transform: translateY(108px); opacity: 1; } }
+    @keyframes guide-reveal { 0%, 15% { opacity: .3; transform: translateY(5px); } 35%, 85% { opacity: 1; transform: translateY(0); } 100% { opacity: .3; transform: translateY(5px); } }
+    @keyframes guide-cursor { 0%, 100% { transform: translate(18px, 12px); } 40%, 70% { transform: translate(0, 0); } }
+    @keyframes guide-flow { to { stroke-dashoffset: -24; } }
+    @media (max-width: 640px) {
+      .guide-dialog { width: calc(100% - 24px); max-height: calc(100dvh - 24px); border-radius: 20px; }
+      .guide-topbar { padding: 14px 18px; }
+      .guide-body { grid-template-columns: 1fr; }
+      .guide-visual { min-height: 0; padding: 12px 30px; }
+      .guide-visual svg { max-height: 200px; }
+      .guide-visual-caption { display: none; }
+      .guide-copy { padding: 22px; }
+      .guide-copy h2 { font-size: 23px; }
+      .guide-eyebrow { margin-bottom: 8px; }
+      .guide-description { margin-top: 10px; }
+      .guide-tip { margin-top: 14px; }
+      .guide-footer { padding: 16px 20px; }
+      .guide-progress { margin-bottom: 16px; }
+      .guide-back, .guide-next { padding: 10px 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .guide-dialog[open], .guide-dialog svg * { animation: none !important; }
+      .guide-dot { transition: none; }
+    }
   </style>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen">
@@ -22,16 +93,20 @@
           <i class="fa-solid fa-brain text-xl"></i>
         </div>
         <div>
-          <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">DocuEngine AI</span>
-          <span class="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Enterprise IDP & RAG</span>
+          <span class="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">DocuEngine AI</span>
+          <span class="hidden lg:inline ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Enterprise IDP & RAG</span>
         </div>
       </div>
       <div class="flex items-center space-x-4">
-        <div class="flex items-center space-x-2 text-xs text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-3 py-1.5 rounded-full">
+        <button id="btn-guide" type="button" onclick="openGuide()" class="flex items-center gap-1.5 text-xs text-indigo-300 hover:text-white transition" aria-haspopup="dialog">
+          <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+          <span class="whitespace-nowrap">사용 가이드</span>
+        </button>
+        <div class="hidden md:flex items-center space-x-2 text-xs text-emerald-400 bg-emerald-950/60 border border-emerald-800/40 px-3 py-1.5 rounded-full">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span>Core API Operational</span>
         </div>
-        <a href="/docs" target="_blank" class="text-xs text-slate-400 hover:text-slate-200 flex items-center space-x-1">
+        <a href="/docs" target="_blank" class="hidden sm:flex text-xs text-slate-400 hover:text-slate-200 items-center space-x-1">
           <i class="fa-solid fa-book"></i>
           <span>Swagger API</span>
         </a>
@@ -390,7 +465,195 @@
 
   </main>
 
+  <!-- First-visit guide: native dialog provides focus trapping and background isolation. -->
+  <dialog id="usage-guide" class="guide-dialog" aria-labelledby="guide-title" aria-describedby="guide-description">
+    <div class="guide-topbar">
+      <span class="guide-brand"><span class="guide-brand-mark" aria-hidden="true">✦</span> DocuEngine AI · 시작 가이드</span>
+      <button type="button" class="guide-close" onclick="closeGuide()" aria-label="사용 가이드 닫기">×</button>
+    </div>
+    <div class="guide-body">
+      <div class="guide-visual" aria-hidden="true">
+        <!-- Vector artwork stays crisp on mobile; motion demonstrates the interaction. -->
+        <svg class="guide-scene" data-guide-scene="0" viewBox="0 0 360 260" fill="none">
+          <rect x="40" y="54" width="280" height="168" rx="18" fill="#111c32" stroke="#334155" stroke-dasharray="6 6"/>
+          <path d="M162 151v-22m-9 9 9-9 9 9" stroke="#818cf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="180" y="184" text-anchor="middle" fill="#94a3b8" font-size="11">영수증 이미지를 여기에 놓으세요</text>
+          <g class="guide-float">
+            <rect x="125" y="25" width="110" height="118" rx="9" fill="#e2e8f0"/>
+            <rect x="143" y="44" width="33" height="5" rx="2.5" fill="#6366f1"/>
+            <path d="M143 65h73M143 77h55M143 89h73" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+            <path d="M143 104h73" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+            <text x="215" y="126" text-anchor="end" fill="#334155" font-size="14" font-weight="700">₩10,000</text>
+          </g>
+          <g class="guide-reveal">
+            <rect x="72" y="208" width="216" height="33" rx="10" fill="#242c54" stroke="#6366f166"/>
+            <circle cx="91" cy="224" r="7" fill="#818cf8"/>
+            <path d="M88 224h6m-3-3v6" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+            <text x="111" y="229" fill="#c7d2fe" font-size="11">파일 없이 샘플로도 체험 가능</text>
+          </g>
+          <path class="guide-cursor" d="m260 147 1 26 7-7 9 3-17-22Z" fill="white" stroke="#0f172a" stroke-width="2"/>
+        </svg>
+        <svg class="guide-scene" data-guide-scene="1" viewBox="0 0 360 260" fill="none" hidden>
+          <rect x="30" y="49" width="110" height="160" rx="12" fill="#e2e8f0"/>
+          <text x="85" y="73" text-anchor="middle" fill="#475569" font-size="10" font-weight="700">RECEIPT</text>
+          <path d="M48 92h73M48 106h60M48 120h73M48 146h73" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
+          <text x="121" y="184" text-anchor="end" fill="#334155" font-size="12" font-weight="700">₩10,000</text>
+          <g class="guide-scan"><rect x="23" y="82" width="124" height="12" rx="6" fill="#22d3ee" opacity=".15"/><path d="M24 88h122" stroke="#22d3ee" stroke-width="2"/></g>
+          <path class="guide-flow" d="M149 130h30" stroke="#818cf8" stroke-width="2"/>
+          <rect x="190" y="54" width="144" height="152" rx="14" fill="#142038" stroke="#334155"/>
+          <text x="206" y="77" fill="#cbd5e1" font-size="11" font-weight="700">감사 결과</text>
+          <g class="guide-reveal">
+            <text x="206" y="104" fill="#94a3b8" font-size="10">공급가</text><text x="318" y="104" text-anchor="end" fill="#e2e8f0" font-size="10">9,091원</text>
+            <text x="206" y="127" fill="#94a3b8" font-size="10">세액</text><text x="318" y="127" text-anchor="end" fill="#e2e8f0" font-size="10">909원</text>
+            <path d="M206 139h112" stroke="#334155"/>
+            <text x="206" y="160" fill="#a5b4fc" font-size="10">합계</text><text x="318" y="160" text-anchor="end" fill="#a5b4fc" font-size="13" font-weight="700">10,000원</text>
+          </g>
+          <g class="guide-reveal guide-reveal-delay"><rect x="205" y="175" width="113" height="20" rx="6" fill="#064e3b"/><text x="261" y="189" text-anchor="middle" fill="#6ee7b7" font-size="9">✓ 산술 검증 정상</text></g>
+          <rect x="95" y="224" width="170" height="24" rx="12" fill="#312e81"/><text x="180" y="240" text-anchor="middle" fill="#c7d2fe" font-size="10">추천 계정과목 · 복리후생비</text>
+        </svg>
+        <svg class="guide-scene" data-guide-scene="2" viewBox="0 0 360 260" fill="none" hidden>
+          <rect x="42" y="40" width="276" height="184" rx="16" fill="#142038" stroke="#334155"/>
+          <circle cx="63" cy="62" r="4" fill="#fbbf24"/><text x="76" y="66" fill="#cbd5e1" font-size="11" font-weight="700">HITL 수동 검토 큐</text>
+          <path d="M42 80h276" stroke="#334155"/>
+          <g class="guide-reveal"><rect x="58" y="95" width="244" height="48" rx="8" fill="#78350f" fill-opacity=".3" stroke="#fbbf2440"/>
+            <text x="72" y="114" fill="#fcd34d" font-size="10">! 합계 금액 불일치 감지</text>
+            <text x="72" y="132" fill="#cbd5e1" font-size="10">10,000 + 1,000 ≠ 18,000원</text>
+          </g>
+          <text x="60" y="166" fill="#94a3b8" font-size="10">보정 합계</text><text x="299" y="166" text-anchor="end" fill="#e2e8f0" font-size="12" font-weight="700">11,000원</text>
+          <rect x="170" y="183" width="131" height="26" rx="7" fill="#059669"/><text x="235" y="200" text-anchor="middle" fill="white" font-size="10" font-weight="600">산술 자동보정 승인</text>
+          <path class="guide-cursor" d="m274 198 1 26 7-7 9 3-17-22Z" fill="white" stroke="#0f172a" stroke-width="2"/>
+          <g class="guide-reveal guide-reveal-delay"><circle cx="58" cy="220" r="18" fill="#064e3b" stroke="#34d399"/><path d="m50 220 5 5 11-11" stroke="#6ee7b7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+        </svg>
+        <svg class="guide-scene" data-guide-scene="3" viewBox="0 0 360 260" fill="none" hidden>
+          <g class="guide-float"><rect x="35" y="39" width="88" height="111" rx="9" fill="#e2e8f0"/><text x="47" y="61" fill="#475569" font-size="10" font-weight="700">연례 보고서</text>
+            <path d="M47 74h61M47 82h44" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+            <rect x="47" y="93" width="63" height="38" rx="3" fill="#c7d2fe"/><path d="M47 106h63M47 118h63M68 93v38M90 93v38" stroke="#818cf8"/>
+          </g>
+          <path class="guide-flow" d="M134 93h39q10 0 10 10v22" stroke="#22d3ee" stroke-width="2"/>
+          <rect x="150" y="32" width="176" height="40" rx="10" fill="#142038" stroke="#334155"/>
+          <circle cx="166" cy="50" r="5" stroke="#67e8f9" stroke-width="1.5"/><path d="m170 54 4 4" stroke="#67e8f9" stroke-width="1.5"/>
+          <text x="184" y="56" fill="#cbd5e1" font-size="10">클라우드 비용과 AI 서버 투자</text>
+          <g class="guide-reveal"><rect x="150" y="134" width="176" height="87" rx="12" fill="#142038" stroke="#22d3ee66"/>
+            <rect x="164" y="148" width="130" height="19" rx="5" fill="#164e63"/><text x="170" y="161" fill="#67e8f9" font-size="9">보고서 › 재무 및 투자 분석</text>
+            <text x="165" y="187" fill="#e2e8f0" font-size="10">Q1 AI 서버 투자: 120억원</text>
+            <text x="165" y="205" fill="#94a3b8" font-size="10">클라우드 비용: 35억원</text>
+          </g>
+          <rect x="35" y="177" width="88" height="43" rx="9" fill="#242c54" stroke="#6366f166"/><text x="79" y="195" text-anchor="middle" fill="#a5b4fc" font-size="9">문서 구조 보존</text><text x="79" y="210" text-anchor="middle" fill="#c7d2fe" font-size="9">제목 · 표 · 문맥</text>
+        </svg>
+        <p class="guide-visual-caption">DOCUMENT → INSIGHT</p>
+      </div>
+      <div class="guide-copy" aria-live="polite" aria-atomic="true">
+        <p id="guide-eyebrow" class="guide-eyebrow">01 / UPLOAD</p>
+        <h2 id="guide-title">영수증 한 장으로<br>시작해 보세요</h2>
+        <p id="guide-description" class="guide-description">영수증 이미지를 업로드하거나, 준비된 샘플을 선택하세요. 파일이 없어도 바로 데모를 체험할 수 있어요.</p>
+        <div class="guide-tip">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 14h6m-5 3h4M6 11a6 6 0 1 1 8 0c-1 1-1 2-1 3H7c0-1 0-2-1-3Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <p id="guide-tip">처음이라면 ‘샘플 1. 정상’을 눌러보세요.</p>
+        </div>
+      </div>
+    </div>
+    <div class="guide-footer">
+      <div class="guide-progress">
+        <div class="guide-steps" role="group" aria-label="사용 가이드 단계">
+          <button type="button" class="guide-dot" onclick="setGuideStep(0)" aria-label="1단계: 영수증 선택" aria-current="step"></button>
+          <button type="button" class="guide-dot" onclick="setGuideStep(1)" aria-label="2단계: 감사 결과 확인"></button>
+          <button type="button" class="guide-dot" onclick="setGuideStep(2)" aria-label="3단계: 오류 검토"></button>
+          <button type="button" class="guide-dot" onclick="setGuideStep(3)" aria-label="4단계: 문서 검색"></button>
+        </div>
+        <span id="guide-count" class="guide-count">1 / 4</span>
+      </div>
+      <div class="guide-actions">
+        <button type="button" class="guide-skip" onclick="closeGuide()">건너뛰기</button>
+        <div class="guide-navigation">
+          <button id="guide-back" type="button" class="guide-back" onclick="setGuideStep(guideStep - 1)" disabled>이전</button>
+          <button id="guide-next" type="button" class="guide-next" onclick="advanceGuide()" autofocus>다음 <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <script>
+    const guideStorageKey = 'docuengine:usage-guide:v1';
+    const guideDialog = document.getElementById('usage-guide');
+    const guideSteps = [
+      {
+        eyebrow: '01 / UPLOAD', title: ['영수증 한 장으로', '시작해 보세요'],
+        description: '영수증 이미지를 업로드하거나, 준비된 샘플을 선택하세요. 파일이 없어도 바로 데모를 체험할 수 있어요.',
+        tip: '처음이라면 ‘샘플 1. 정상’을 눌러보세요.'
+      },
+      {
+        eyebrow: '02 / AUDIT', title: ['금액과 계정과목을', '한눈에 확인하세요'],
+        description: '‘전처리 & 회계 분개 감사 실행’을 누르면 오른쪽에 결과가 표시돼요. 사업자번호, 공급가와 세액의 합계, 추천 계정과목을 확인하세요.',
+        tip: '샘플을 선택하면 감사가 바로 실행됩니다.'
+      },
+      {
+        eyebrow: '03 / REVIEW', title: ['오류가 있는 증빙은', '검토 큐에서 확인해요'],
+        description: '‘샘플 2. 산술오차’를 선택하면 수동 검토가 필요한 결과를 볼 수 있어요. ‘HITL 수동 검토 큐’ 탭에서 사유를 확인하고 산술 자동보정을 승인하세요.',
+        tip: '샘플 3에서는 사업자번호 오류도 확인할 수 있어요.'
+      },
+      {
+        eyebrow: '04 / SEARCH', title: ['문서를 넣고', '자연어로 검색하세요'],
+        description: '‘Track B’ 탭에서 샘플 보고서를 불러온 뒤 ‘LanceDB 인덱싱 실행’을 누르세요. 오른쪽에서 질문을 검색하면 제목과 표의 문맥을 담은 결과가 나와요.',
+        tip: '‘정량 벤치마크 평가’ 탭에서 검색 성능도 비교해 보세요.'
+      }
+    ];
+    let guideStep = 0;
+    let guideReturnFocus = null;
+
+    function setGuideStep(index) {
+      if (index < 0 || index >= guideSteps.length) return;
+      guideStep = index;
+      const step = guideSteps[index];
+      document.getElementById('guide-eyebrow').textContent = step.eyebrow;
+      const title = document.getElementById('guide-title');
+      title.replaceChildren(document.createTextNode(step.title[0]), document.createElement('br'), document.createTextNode(step.title[1]));
+      document.getElementById('guide-description').textContent = step.description;
+      document.getElementById('guide-tip').textContent = step.tip;
+      document.getElementById('guide-count').textContent = `${index + 1} / ${guideSteps.length}`;
+      document.getElementById('guide-back').disabled = index === 0;
+      document.getElementById('guide-next').textContent = index === guideSteps.length - 1 ? '시작하기 →' : '다음 →';
+      document.querySelectorAll('[data-guide-scene]').forEach((scene, i) => { scene.toggleAttribute('hidden', i !== index); });
+      document.querySelectorAll('.guide-dot').forEach((dot, i) => {
+        if (i === index) dot.setAttribute('aria-current', 'step');
+        else dot.removeAttribute('aria-current');
+      });
+    }
+
+    function openGuide() {
+      if (guideDialog.open) return;
+      guideReturnFocus = document.activeElement;
+      setGuideStep(0);
+      guideDialog.showModal();
+      document.body.classList.add('guide-open');
+    }
+
+    function closeGuide() {
+      rememberGuide();
+      guideDialog.close();
+    }
+
+    function rememberGuide() {
+      try { localStorage.setItem(guideStorageKey, 'seen'); } catch (_) { /* Storage may be disabled. */ }
+    }
+
+    function advanceGuide() {
+      if (guideStep < guideSteps.length - 1) {
+        setGuideStep(guideStep + 1);
+      } else {
+        switchTab('receipt');
+        guideReturnFocus = document.querySelector('#tab-receipt button');
+        closeGuide();
+      }
+    }
+
+    guideDialog.addEventListener('cancel', rememberGuide);
+    guideDialog.addEventListener('close', () => {
+      document.body.classList.remove('guide-open');
+      rememberGuide();
+      const focusTarget = guideReturnFocus && guideReturnFocus !== document.body ? guideReturnFocus : document.getElementById('btn-guide');
+      focusTarget.focus({ preventScroll: true });
+    });
+
     // Tab switching
     function switchTab(tabId) {
       const tabs = ['receipt', 'rag', 'hitl', 'benchmark'];
@@ -719,6 +982,10 @@
       loadSampleDoc();
       refreshHitlCount();
     };
+    // Open before external fonts and styles finish loading, keeping the first visit responsive.
+    let hasSeenGuide = false;
+    try { hasSeenGuide = localStorage.getItem(guideStorageKey) === 'seen'; } catch (_) { /* Still show the guide without storage. */ }
+    if (!hasSeenGuide) openGuide();
   </script>
 </body>
 </html>
