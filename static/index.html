@@ -233,6 +233,7 @@
                   <span id="res-clahe" class="font-semibold text-slate-200">-</span>
                 </div>
               </div>
+              <div id="res-ocr-meta" class="text-[11px] text-slate-500 mb-4 -mt-2 hidden"></div>
 
               <!-- Main Financial Metadata Cards -->
               <div id="receipt-result-body" class="space-y-3">
@@ -698,14 +699,18 @@
     };
 
     let currentReceiptData = samples.normal;
+    let lastUploadMeta = null;
+    let lastUploadOcr = null;
 
     function loadReceiptSample(type) {
       currentReceiptData = samples[type];
+      lastUploadMeta = null;
+      lastUploadOcr = null;
       document.getElementById('receipt-preview-container').classList.add('hidden');
       submitReceiptAudit();
     }
 
-    function handleReceiptFile(file) {
+    async function handleReceiptFile(file) {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -713,8 +718,36 @@
         document.getElementById('receipt-preview-container').classList.remove('hidden');
       };
       reader.readAsDataURL(file);
-      // Fallback parse based on file name or default
-      currentReceiptData = { ...samples.normal, business_name: file.name.split('.')[0] || "업로드 영수증" };
+
+      const btn = document.getElementById('btn-audit');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>이미지 전처리 & OCR 인식중...</span>`;
+
+      try {
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch('/api/receipts/upload-image', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || res.statusText);
+
+        const r = data.receipt;
+        currentReceiptData = {
+          business_number: r.business_number,
+          business_name: r.business_name,
+          business_category: r.business_category,
+          supply_amount: r.supply_amount,
+          tax_amount: r.tax_amount,
+          total_amount: r.total_amount
+        };
+        lastUploadMeta = data.preprocessing_metadata;
+        lastUploadOcr = data.ocr;
+        renderAuditResult(r, lastUploadMeta, lastUploadOcr);
+      } catch (err) {
+        alert("이미지 처리 실패: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-microchip"></i><span>전처리 & 회계 분개 감사 실행</span>`;
+      }
     }
 
     // Drag and Drop
@@ -750,12 +783,39 @@
       }
     }
 
-    function renderAuditResult(data) {
-      document.getElementById('res-dewarp').innerText = "보정 완료 (4-pt)";
-      document.getElementById('res-dewarp').className = "font-semibold text-emerald-400";
-      document.getElementById('res-deskew').innerText = "0.0° (수평 정합)";
-      document.getElementById('res-clahe').innerText = "CLAHE 적용";
-      document.getElementById('res-clahe').className = "font-semibold text-emerald-400";
+    function renderAuditResult(data, meta, ocr) {
+      if (meta === undefined) meta = lastUploadMeta;
+      if (ocr === undefined) ocr = lastUploadOcr;
+      const dewarpEl = document.getElementById('res-dewarp');
+      const deskewEl = document.getElementById('res-deskew');
+      const claheEl = document.getElementById('res-clahe');
+
+      if (meta) {
+        dewarpEl.innerText = meta.dewarped ? "보정 완료 (4-pt)" : "원본 유지 (윤곽 미검출)";
+        dewarpEl.className = meta.dewarped ? "font-semibold text-emerald-400" : "font-semibold text-slate-400";
+        const ang = Math.abs(meta.deskew_angle || 0);
+        deskewEl.innerText = ang >= 0.2 ? `${meta.deskew_angle}° 보정` : "0.0° (수평 정합)";
+        deskewEl.className = ang >= 0.2 ? "font-semibold text-emerald-400" : "font-semibold text-slate-400";
+        claheEl.innerText = "CLAHE 적용";
+        claheEl.className = "font-semibold text-emerald-400";
+      } else {
+        dewarpEl.innerText = "샘플 데이터";
+        dewarpEl.className = "font-semibold text-slate-400";
+        deskewEl.innerText = "-";
+        deskewEl.className = "font-semibold text-slate-400";
+        claheEl.innerText = "-";
+        claheEl.className = "font-semibold text-slate-400";
+      }
+
+      const ocrMetaEl = document.getElementById('res-ocr-meta');
+      if (ocr && ocrMetaEl) {
+        ocrMetaEl.classList.remove('hidden');
+        ocrMetaEl.innerText = ocr.available
+          ? `OCR 엔진 ${ocr.engine} · 인식 라인 ${ocr.line_count}개 · 인식 신뢰도 ${Math.round((ocr.confidence || 0) * 100)}%`
+          : "OCR 엔진 없음 — 텍스트 미인식 (HITL 검토 대상)";
+      } else if (ocrMetaEl) {
+        ocrMetaEl.classList.add('hidden');
+      }
 
       document.getElementById('res-biz-name').innerText = data.business_name;
       document.getElementById('res-biz-no').innerText = data.business_number;

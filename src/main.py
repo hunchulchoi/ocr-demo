@@ -103,8 +103,12 @@ async def upload_receipt_image(file: UploadFile = File(...)):
     processed_img, geo_meta = preprocess_receipt_pipeline(image)
 
     # 2. OCR Text Extraction & Schema Parsing
-    simulated_ocr_text = f"상호: {file.filename.split('.')[0]}\n사업자등록번호: 120-81-47521\n합계: 10000"
-    parsed_receipt = ocr_engine.parse_receipt_to_schema(simulated_ocr_text)
+    raw_text, ocr_conf, ocr_boxes = ocr_engine.recognize_text(processed_img)
+    parsed_receipt = ocr_engine.parse_receipt_to_schema(
+        raw_text,
+        confidence=ocr_conf,
+        default_name=file.filename.rsplit(".", 1)[0] if file.filename else None
+    )
 
     # 3. Account Subject Classification
     subject, conf = classify_account_subject(
@@ -112,7 +116,8 @@ async def upload_receipt_image(file: UploadFile = File(...)):
         parsed_receipt.business_category or ""
     )
     parsed_receipt.account_subject = subject
-    parsed_receipt.confidence_score = conf
+    # Combined confidence: weakest link of OCR recognition and subject mapping
+    parsed_receipt.confidence_score = round(min(ocr_conf, conf), 3)
 
     # 4. Audit & HITL
     audited = validate_and_audit_receipt(parsed_receipt)
@@ -121,6 +126,13 @@ async def upload_receipt_image(file: UploadFile = File(...)):
 
     return {
         "preprocessing_metadata": geo_meta,
+        "ocr": {
+            "engine": ocr_engine.engine_name,
+            "available": ocr_engine.available,
+            "confidence": round(ocr_conf, 3),
+            "line_count": len(ocr_boxes),
+            "raw_text": raw_text[:2000]
+        },
         "receipt": audited
     }
 

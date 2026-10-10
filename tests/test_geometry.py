@@ -54,6 +54,25 @@ def test_deskew_image():
     assert abs(angle) < 5.0
 
 
+def _tilted_doc(angle_deg: float) -> np.ndarray:
+    img = np.ones((400, 600, 3), dtype=np.uint8) * 255
+    for i, y in enumerate(range(40, 380, 30)):
+        cv2.putText(img, f"RECEIPT LINE {i:02d} 12345", (30, y),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
+    h, w = img.shape[:2]
+    m = cv2.getRotationMatrix2D((w / 2, h / 2), angle_deg, 1.0)
+    return cv2.warpAffine(img, m, (w, h), borderMode=cv2.BORDER_REPLICATE)
+
+
+def test_deskew_corrects_large_tilts():
+    # minAreaRect-based deskew collapsed around 15°; projection-profile
+    # sweep must recover the corrective angle for moderate and large tilts.
+    for tilt in (8.0, 15.0, -15.0):
+        deskewed, angle = deskew_image(_tilted_doc(tilt))
+        assert abs(angle - (-tilt)) <= 1.0, f"tilt {tilt} -> {angle}"
+        assert deskewed.shape[:2] == (400, 600)
+
+
 def test_enhance_contrast_clahe():
     img = np.ones((100, 100, 3), dtype=np.uint8) * 128
     enhanced = enhance_contrast_clahe(img)

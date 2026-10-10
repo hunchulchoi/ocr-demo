@@ -32,6 +32,50 @@ def test_ocr_engine_text_boxes_and_schema_parsing():
     assert receipt.supply_amount + receipt.tax_amount == 11000
 
 
+def test_parse_receipt_comma_and_single_line_amounts():
+    engine = HybridOCREngine()
+
+    # All three labeled amounts on one line — typical OCR output
+    one_liner = engine.parse_receipt_to_schema(
+        "상호: 테스트상회 공급가액 90,910 부가세 9,090 합계 100,000"
+    )
+    assert one_liner.business_name == "테스트상회"
+    assert one_liner.supply_amount == 90910
+    assert one_liner.tax_amount == 9090
+    assert one_liner.total_amount == 100000
+
+    # Label on its own line, amount on the next
+    split = engine.parse_receipt_to_schema("합계\n42,000원")
+    assert split.total_amount == 42000
+    assert split.supply_amount + split.tax_amount == 42000
+
+
+def test_parse_receipt_empty_text_is_honest():
+    # No OCR text: fields must come back empty/zero so the audit layer
+    # flags them, rather than fabricated placeholder values.
+    engine = HybridOCREngine()
+    receipt = engine.parse_receipt_to_schema("")
+    assert receipt.business_number == ""
+    assert receipt.business_name == ""
+    assert receipt.total_amount == 0
+
+
+def test_vision_recognize_text_boxes():
+    engine = HybridOCREngine()
+    if not engine.available:
+        import pytest
+        pytest.skip("Apple Vision OCR backend not installed on this platform")
+
+    img = np.ones((200, 600, 3), dtype=np.uint8) * 255
+    cv2.putText(img, "STORE NAME ABC", (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2)
+    cv2.putText(img, "TOTAL 11000", (20, 140), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 0), 2)
+
+    text, conf, boxes = engine.recognize_text(img)
+    assert conf > 0.5
+    assert len(boxes) >= 1
+    assert "STORE" in text
+
+
 def test_local_vlm_captioner():
     captioner = LocalVLMCaptioner()
 

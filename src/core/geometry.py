@@ -105,45 +105,69 @@ def detect_document_contour(
             pts = approx.reshape(4, 2).astype("float32") / scale
             return pts
 
+    # Fallback: brightness mask — assume the document is the brightest large
+    # region (white paper on a darker desk). Catches steep rotations where
+    # Canny edge contours fragment too much for a clean 4-point approx.
+    mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+    closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+    mask_contours, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if mask_contours:
+        largest = max(mask_contours, key=cv2.contourArea)
+        area_ratio = cv2.contourArea(largest) / (resized.shape[0] * resized.shape[1])
+        # >0.95 means the document already fills the frame — nothing to dewarp
+        if min_area_ratio <= area_ratio <= 0.95:
+            box = cv2.boxPoints(cv2.minAreaRect(largest))
+            return (box / scale).astype("float32")
+
     return None
 
 
-def deskew_image(image: np.ndarray) -> Tuple[np.ndarray, float]:
+def _rotate(image: np.ndarray, angle: float, border_mode=cv2.BORDER_REPLICATE) -> np.ndarray:
+    h, w = image.shape[:2]
+    m = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), angle, 1.0)
+    return cv2.warpAffine(image, m, (w, h), flags=cv2.INTER_CUBIC, borderMode=border_mode)
+
+
+def deskew_image(image: np.ndarray, max_angle: float = 30.0) -> Tuple[np.ndarray, float]:
     """
-    Detect slight rotational tilt angle of text/content and rotate image to level horizontal.
+    Detect rotational tilt by maximizing the variance of the horizontal
+    projection profile — text rows produce sharp peaks only when the page
+    is level. Robust well beyond the ~10° range where the previous
+    minAreaRect heuristic collapsed.
     Returns: (deskewed_image, rotation_angle_deg)
     """
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
-    # Invert and threshold to isolate dark text on light background
-    thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
 
-    coords = np.column_stack(np.where(thresh > 0))
-    if len(coords) < 50:
-        return image, 0.0
-
-    # minAreaRect gives: ((center_x, center_y), (width, height), angle)
-    angle = cv2.minAreaRect(coords)[-1]
-
-    # Convert OpenCV angle convention to standard rotation delta
-    if angle < -45:
-        angle = -(90 + angle)
-    elif angle > 45:
-        angle = 90 - angle
-
-    # Ignore minor noise jitter (< 0.5 degrees) or large 90 degree flips
-    if abs(angle) < 0.5 or abs(angle) > 45.0:
-        return image, 0.0
-
-    (h, w) = image.shape[:2]
-    center = (w // 2, h // 2)
-    m = cv2.getRotationMatrix2D(center, angle, 1.0)
-    rotated = cv2.warpAffine(
-        image, m, (w, h),
-        flags=cv2.INTER_CUBIC,
-        borderMode=cv2.BORDER_REPLICATE
+    # Downscale for a fast sweep, then isolate dark text with a LOCAL adaptive
+    # threshold — global Otsu swallows uniform mid-gray backgrounds (e.g. a desk)
+    # as "ink" and flattens the projection profile.
+    h, w = gray.shape[:2]
+    scale = 600.0 / max(h, w)
+    small_gray = cv2.resize(gray, (int(w * scale), int(h * scale))) if scale < 1.0 else gray
+    small = cv2.adaptiveThreshold(
+        small_gray, 255,
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV,
+        35, 10
     )
 
-    return rotated, angle
+    if np.count_nonzero(small) < 50:
+        return image, 0.0
+
+    def projection_variance(ang: float) -> float:
+        rotated = _rotate(small, ang, border_mode=cv2.BORDER_CONSTANT)
+        return float(rotated.sum(axis=1).var())
+
+    # Coarse sweep over the plausible tilt range, then a fine pass
+    coarse = np.arange(-max_angle, max_angle + 0.5, 0.5)
+    best = max(coarse, key=projection_variance)
+    fine = np.arange(best - 0.5, best + 0.55, 0.1)
+    angle = float(max(fine, key=projection_variance))
+
+    # Ignore sub-pixel noise jitter
+    if abs(angle) < 0.2:
+        return image, 0.0
+
+    return _rotate(image, angle), round(angle, 2)
 
 
 def enhance_contrast_clahe(image: np.ndarray) -> np.ndarray:
